@@ -1,3 +1,4 @@
+
 import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
@@ -21,11 +22,25 @@ const app = express();
 
 app.use(helmet());
 
+// Allowed frontend origins
+const allowedOrigins = [
+  ...(process.env.CLIENT_ORIGIN || 'http://localhost:5173')
+    .split(',')
+    .map((origin) => origin.trim().replace(/\/$/, '')),
+  'https://velozity-inventory-management-lovat.vercel.app'
+];
+
+// CORS configuration
 app.use(
   cors({
-    origin: (process.env.CLIENT_ORIGIN || 'http://localhost:5173')
-      .split(',')
-      .map((s) => s.trim()),
+    origin: (origin, callback) => {
+      if (!origin || allowedOrigins.includes(origin.replace(/\/$/, ''))) {
+        callback(null, true);
+      } else {
+        console.error(`CORS blocked origin: ${origin}`);
+        callback(new Error('Not allowed by CORS'));
+      }
+    },
     credentials: true
   })
 );
@@ -33,6 +48,7 @@ app.use(
 app.use(express.json({ limit: '1mb' }));
 app.use(morgan('dev'));
 
+// API rate limiting
 app.use(
   '/api',
   rateLimit({
@@ -43,6 +59,7 @@ app.use(
   })
 );
 
+// Health check
 app.get('/health', async (_req, res) => {
   try {
     await prisma.$runCommandRaw({ ping: 1 });
@@ -60,6 +77,7 @@ app.get('/health', async (_req, res) => {
   }
 });
 
+// API routes
 app.use('/api/auth', auth);
 app.use('/api/products', products);
 app.use('/api/inventory', inventory);
@@ -69,16 +87,24 @@ app.use('/api/orders', orders);
 app.use('/api/dashboard', dashboard);
 app.use('/api/ai', ai);
 
+// Error handling
 app.use(notFound);
 app.use(errorHandler);
 
+// Start server
 const port = Number(process.env.PORT || 4000);
 
 app.listen(port, () => {
-  console.log(`Velozity API running on http://localhost:${port}`);
+  console.log(`Velozity API running on port ${port}`);
 });
 
+// Graceful shutdown
 process.on('SIGINT', async () => {
+  await prisma.$disconnect();
+  process.exit(0);
+});
+
+process.on('SIGTERM', async () => {
   await prisma.$disconnect();
   process.exit(0);
 });
