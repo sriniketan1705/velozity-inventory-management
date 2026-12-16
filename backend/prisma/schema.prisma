@@ -1,0 +1,151 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mongodb"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  STAFF
+}
+enum PurchaseStatus {
+  DRAFT
+  RECEIVED
+  CANCELLED
+}
+enum OrderStatus {
+  PENDING
+  CONFIRMED
+  FULFILLED
+  CANCELLED
+}
+enum MovementType {
+  IN
+  OUT
+  ADJUSTMENT
+}
+
+model User {
+  id           String @id @default(auto()) @map("_id") @db.ObjectId
+  name         String
+  email        String @unique
+  passwordHash String
+  role         Role @default(STAFF)
+  active       Boolean @default(true)
+  createdAt    DateTime @default(now())
+  movements    StockMovement[]
+  orders       CustomerOrder[]
+}
+
+model Product {
+  id          String @id @default(auto()) @map("_id") @db.ObjectId
+  name        String
+  description String?
+  sku         String @unique
+  category    String
+  costPrice   Float
+  sellingPrice Float
+  stock       Int @default(0)
+  minStock    Int @default(5)
+  active      Boolean @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  movements   StockMovement[]
+  purchaseItems PurchaseItem[]
+  orderItems  OrderItem[]
+  @@index([name, category])
+}
+
+model Supplier {
+  id        String @id @default(auto()) @map("_id") @db.ObjectId
+  name      String
+  email     String?
+  phone     String?
+  address   String?
+  createdAt DateTime @default(now())
+  purchases PurchaseOrder[]
+}
+
+model PurchaseOrder {
+  id          String @id @default(auto()) @map("_id") @db.ObjectId
+  reference   String @unique
+  supplierId  String @db.ObjectId
+  supplier    Supplier @relation(fields:[supplierId], references:[id])
+  status      PurchaseStatus @default(DRAFT)
+  total       Float
+  notes       String?
+  createdAt   DateTime @default(now())
+  receivedAt  DateTime?
+  items       PurchaseItem[]
+}
+
+model PurchaseItem {
+  id          String @id @default(auto()) @map("_id") @db.ObjectId
+  purchaseId  String @db.ObjectId
+  purchase    PurchaseOrder @relation(fields:[purchaseId], references:[id], onDelete:Cascade)
+  productId   String @db.ObjectId
+  product     Product @relation(fields:[productId], references:[id])
+  quantity    Int
+  unitCost    Float
+}
+
+model CustomerOrder {
+  id             String @id @default(auto()) @map("_id") @db.ObjectId
+  orderNumber    String @unique
+  idempotencyKey String? @unique
+  customerName   String
+  customerEmail  String?
+  status         OrderStatus @default(PENDING)
+  subtotal       Float
+  total          Float
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  createdById    String? @db.ObjectId
+  createdBy      User? @relation(fields:[createdById], references:[id])
+  items          OrderItem[]
+  history        OrderStatusHistory[]
+  @@index([createdAt, status])
+}
+
+model OrderItem {
+  id          String @id @default(auto()) @map("_id") @db.ObjectId
+  orderId     String @db.ObjectId
+  order       CustomerOrder @relation(fields:[orderId], references:[id], onDelete:Cascade)
+  productId   String? @db.ObjectId
+  product     Product? @relation(fields:[productId], references:[id], onDelete:SetNull)
+  productName String
+  sku         String
+  quantity    Int
+  unitPrice   Float
+  lineTotal   Float
+}
+
+model StockMovement {
+  id        String @id @default(auto()) @map("_id") @db.ObjectId
+  productId String @db.ObjectId
+  product   Product @relation(fields:[productId], references:[id])
+  userId    String? @db.ObjectId
+  user      User? @relation(fields:[userId], references:[id])
+  type      MovementType
+  quantity  Int
+  before    Int
+  after     Int
+  reason    String
+  reference String?
+  createdAt DateTime @default(now())
+  @@index([productId, createdAt])
+}
+
+model OrderStatusHistory {
+  id        String @id @default(auto()) @map("_id") @db.ObjectId
+  orderId   String @db.ObjectId
+  order     CustomerOrder @relation(fields:[orderId], references:[id], onDelete:Cascade)
+  from      OrderStatus?
+  to        OrderStatus
+  note      String?
+  createdAt DateTime @default(now())
+}
+
