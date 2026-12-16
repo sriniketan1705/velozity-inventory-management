@@ -1,3 +1,4 @@
+
 import { Router } from 'express';
 import { z } from 'zod';
 import { prisma } from '../db';
@@ -83,11 +84,11 @@ r.post('/', allow('ADMIN'), async (req, res, next) => {
 // Receive Purchase Order
 r.post('/:id/receive', allow('ADMIN'), async (req, res, next) => {
   try {
+    const id = String(req.params.id);
+
     const po = await prisma.$transaction(async tx => {
       const current = await tx.purchaseOrder.findUnique({
-        where: {
-          id: req.params.id
-        },
+        where: { id },
         include: {
           items: true
         }
@@ -182,9 +183,11 @@ r.post('/:id/receive', allow('ADMIN'), async (req, res, next) => {
 // Cancel Purchase Order
 r.post('/:id/cancel', allow('ADMIN'), async (req, res, next) => {
   try {
+    const id = String(req.params.id);
+
     const po = await prisma.purchaseOrder.updateMany({
       where: {
-        id: req.params.id,
+        id,
         status: 'DRAFT'
       },
       data: {
@@ -200,9 +203,7 @@ r.post('/:id/cancel', allow('ADMIN'), async (req, res, next) => {
 
     res.json(
       await prisma.purchaseOrder.findUnique({
-        where: {
-          id: req.params.id
-        },
+        where: { id },
         include: {
           supplier: true,
           items: true

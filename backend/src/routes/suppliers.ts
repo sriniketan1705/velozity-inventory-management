@@ -1,3 +1,4 @@
+
 import { Router } from 'express';
 import { z } from 'zod';
 import { prisma } from '../db';
@@ -59,7 +60,7 @@ r.patch('/:id', allow('ADMIN'), async (req, res, next) => {
     res.json(
       await prisma.supplier.update({
         where: {
-          id: req.params.id
+          id: String(req.params.id)
         },
         data: s.partial().parse(req.body)
       })
@@ -72,9 +73,11 @@ r.patch('/:id', allow('ADMIN'), async (req, res, next) => {
 // Delete Supplier
 r.delete('/:id', allow('ADMIN'), async (req, res, next) => {
   try {
+    const id = String(req.params.id);
+
     const count = await prisma.purchaseOrder.count({
       where: {
-        supplierId: req.params.id
+        supplierId: id
       }
     });
 
@@ -86,14 +89,13 @@ r.delete('/:id', allow('ADMIN'), async (req, res, next) => {
 
     await prisma.supplier.delete({
       where: {
-        id: req.params.id
+        id
       }
     });
 
     res.json({
       message: 'Supplier deleted'
     });
-
   } catch (e) {
     next(e);
   }

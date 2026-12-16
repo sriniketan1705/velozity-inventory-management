@@ -1,3 +1,4 @@
+
 import { Router } from 'express';
 import { z } from 'zod';
 import { prisma } from '../db';
@@ -114,7 +115,7 @@ r.patch('/:id', allow('ADMIN'), async (req, res, next) => {
 
     const p = await prisma.product.update({
       where: {
-        id: req.params.id
+        id: String(req.params.id)
       },
       data
     });
@@ -130,7 +131,7 @@ r.delete('/:id', allow('ADMIN'), async (req, res, next) => {
   try {
     const p = await prisma.product.update({
       where: {
-        id: req.params.id
+        id: String(req.params.id)
       },
       data: {
         active: false
